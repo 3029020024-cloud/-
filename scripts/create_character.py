@@ -1,7 +1,7 @@
 import bpy, math, os
 from mathutils import Vector
 
-# Character v6: refined stylized-realistic East Asian female head blockout.
+# Character v7: refined stylized-realistic East Asian female head blockout.
 # This is a procedural sculpt/detail pass, not a production-ready film asset.
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
@@ -28,7 +28,7 @@ lip=mat("Lips_Rose_Nude",(0.48,0.19,0.18),0.34)
 nostril=mat("Nostril_Shadow",(0.25,0.11,0.09),0.65)
 blush=mat("Soft_Peach_Blush",(0.78,0.32,0.27),0.7)
 
-# V6 procedural skin microtexture: subtle pores and roughness variation.
+# V7 procedural skin microtexture: subtle pores and roughness variation.
 skin_bs=skin.node_tree.nodes.get("Principled BSDF")
 skin_nodes=skin.node_tree.nodes
 skin_links=skin.node_tree.links
@@ -88,8 +88,8 @@ for s in (-1,1):
     capsule("Forearm",(s*0.43,0,1.88),(s*0.39,-0.015,1.55),0.060,skin)
     uv("Hand",(s*0.39,-0.015,1.48),(0.065,0.045,0.10),skin)
 
-# V6 rounded head foundation: retain a closed, smooth UV surface and shape its silhouette.
-head=uv("Head_Sculpt_V6",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
+# V7 rounded head foundation: retain a closed, smooth UV surface and shape its silhouette.
+head=uv("Head_Sculpt_V7",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
 for v in head.data.vertices:
     zn=v.co.z/0.292
     # Fuller cheek zone, gently tapered lower jaw and rounded chin.
@@ -148,6 +148,73 @@ for side in (-1,1):
 # Silver long barrette.
 capsule("Silver_Hair_Pin",(-0.105,-0.174,3.105),(0.105,-0.174,3.105),0.009,silver)
 
+# V7 basic character armature. Current mesh pieces are rigidly bone-parented;
+# this provides pose control but is not yet smooth deformation/production skinning.
+bpy.ops.object.armature_add(enter_editmode=True, location=(0,0,0))
+arm=bpy.context.object
+arm.name="Character_Rig_V7"
+arm.data.name="Character_Skeleton_V7"
+eb=arm.data.edit_bones
+root=eb[0]; root.name="root"; root.head=(0,0,0); root.tail=(0,0,0.35)
+def bone(name, head_pos, tail_pos, parent="root"):
+    b=eb.new(name); b.head=head_pos; b.tail=tail_pos
+    if parent: b.parent=eb[parent]
+    return b
+bone("pelvis",(0,0,1.42),(0,0,1.72))
+bone("spine",(0,0,1.72),(0,0,2.08),"pelvis")
+bone("chest",(0,0,2.08),(0,0,2.36),"spine")
+bone("neck",(0,0,2.36),(0,0,2.62),"chest")
+bone("head",(0,0,2.62),(0,0,3.12),"neck")
+for side,label in [(-1,"L"),(1,"R")]:
+    bone("upper_arm."+label,(side*0.27,0,2.30),(side*0.43,0,1.90),"chest")
+    bone("forearm."+label,(side*0.43,0,1.90),(side*0.39,0,1.56),"upper_arm."+label)
+    bone("hand."+label,(side*0.39,0,1.56),(side*0.39,-0.02,1.40),"forearm."+label)
+    bone("thigh."+label,(side*0.105,0,1.52),(side*0.105,0,0.82),"pelvis")
+    bone("shin."+label,(side*0.105,0,0.82),(side*0.105,0,0.18),"thigh."+label)
+    bone("foot."+label,(side*0.105,0,0.18),(side*0.105,-0.18,0.10),"shin."+label)
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# Preserve each part's world transform while attaching it to the matching rig bone.
+for obj in list(bpy.context.scene.objects):
+    if obj == arm or obj.type not in {'MESH','CURVE'}:
+        continue
+    n=obj.name.lower()
+    bone_name="head"
+    if any(k in n for k in ("leg","shoe")):
+        bone_name="thigh.L" if obj.location.x < 0 else "thigh.R"
+    elif "upperarm" in n:
+        bone_name="upper_arm.L" if obj.location.x < 0 else "upper_arm.R"
+    elif "forearm" in n:
+        bone_name="forearm.L" if obj.location.x < 0 else "forearm.R"
+    elif "hand" in n:
+        bone_name="hand.L" if obj.location.x < 0 else "hand.R"
+    elif any(k in n for k in ("torso","shoulder")):
+        bone_name="chest"
+    elif "pelvis" in n:
+        bone_name="pelvis"
+    elif "neck" in n:
+        bone_name="neck"
+    world=obj.matrix_world.copy()
+    obj.parent=arm
+    obj.parent_type='BONE'
+    obj.parent_bone=bone_name
+    obj.matrix_world=world
+
+# A simple reusable idle breathing action on the chest bone.
+arm.animation_data_create()
+action=bpy.data.actions.new("V7_Idle_Breathing")
+arm.animation_data.action=action
+pb=arm.pose.bones["chest"]
+pb.rotation_mode='XYZ'
+pb.keyframe_insert(data_path="rotation_euler",frame=1,group="chest")
+pb.rotation_euler.x=math.radians(1.2)
+pb.keyframe_insert(data_path="rotation_euler",frame=24,group="chest")
+pb.rotation_euler.x=0
+pb.keyframe_insert(data_path="rotation_euler",frame=48,group="chest")
+scene=bpy.context.scene
+scene.frame_start=1; scene.frame_end=48
+scene.render.fps=24
+
 # Camera and soft studio lighting.
 bpy.ops.object.camera_add(location=(4.4,-7.8,3.15))
 cam=bpy.context.object; cam.name="Camera"; cam.data.lens=55
@@ -164,9 +231,9 @@ scene.render.image_settings.file_format='PNG'
 scene.world.color=(0.12,0.12,0.12)
 bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects:
-    if o.type=='MESH' or o.type=='CURVE': o.select_set(True)
-bpy.context.view_layer.objects.active=head
+    if o.type in {'MESH','CURVE','ARMATURE'}: o.select_set(True)
+bpy.context.view_layer.objects.active=arm
 os.makedirs("output",exist_ok=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v6.blend"))
-bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v6.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
-print("BUILD_COMPLETE: v6 blend and fbx with procedural skin and hair detail")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v7.blend"))
+bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v7.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
+print("BUILD_COMPLETE: v7 blend and fbx with procedural skin and hair detail")
