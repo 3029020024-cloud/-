@@ -1,7 +1,7 @@
 import bpy, math, os
 from mathutils import Vector
 
-# Character v5: refined stylized-realistic East Asian female head blockout.
+# Character v6: refined stylized-realistic East Asian female head blockout.
 # This is a procedural sculpt/detail pass, not a production-ready film asset.
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
@@ -27,6 +27,27 @@ silver=mat("Hair_Ornament_Silver",(0.62,0.66,0.72),0.22,0,0.78)
 lip=mat("Lips_Rose_Nude",(0.48,0.19,0.18),0.34)
 nostril=mat("Nostril_Shadow",(0.25,0.11,0.09),0.65)
 blush=mat("Soft_Peach_Blush",(0.78,0.32,0.27),0.7)
+
+# V6 procedural skin microtexture: subtle pores and roughness variation.
+skin_bs=skin.node_tree.nodes.get("Principled BSDF")
+skin_nodes=skin.node_tree.nodes
+skin_links=skin.node_tree.links
+skin_tex=skin_nodes.new("ShaderNodeTexNoise")
+skin_tex.inputs["Scale"].default_value=185.0
+skin_tex.inputs["Detail"].default_value=2.0
+skin_tex.inputs["Roughness"].default_value=0.72
+skin_bump=skin_nodes.new("ShaderNodeBump")
+skin_bump.inputs["Strength"].default_value=0.12
+skin_bump.inputs["Distance"].default_value=0.012
+skin_links.new(skin_tex.outputs["Fac"],skin_bump.inputs["Height"])
+skin_links.new(skin_bump.outputs["Normal"],skin_bs.inputs["Normal"])
+skin_rough=skin_nodes.new("ShaderNodeMapRange")
+skin_rough.inputs["From Min"].default_value=0.15
+skin_rough.inputs["From Max"].default_value=0.85
+skin_rough.inputs["To Min"].default_value=0.34
+skin_rough.inputs["To Max"].default_value=0.52
+skin_links.new(skin_tex.outputs["Fac"],skin_rough.inputs["Value"])
+skin_links.new(skin_rough.outputs["Result"],skin_bs.inputs["Roughness"])
 
 def uv(name, loc, scale, material, seg=40, rings=28):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, location=loc)
@@ -67,8 +88,8 @@ for s in (-1,1):
     capsule("Forearm",(s*0.43,0,1.88),(s*0.39,-0.015,1.55),0.060,skin)
     uv("Hand",(s*0.39,-0.015,1.48),(0.065,0.045,0.10),skin)
 
-# V5 rounded head foundation: retain a closed, smooth UV surface and shape its silhouette.
-head=uv("Head_Sculpt_V5",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
+# V6 rounded head foundation: retain a closed, smooth UV surface and shape its silhouette.
+head=uv("Head_Sculpt_V6",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
 for v in head.data.vertices:
     zn=v.co.z/0.292
     # Fuller cheek zone, gently tapered lower jaw and rounded chin.
@@ -119,6 +140,11 @@ for s in (-1,1):
 for i,x in enumerate((-0.145,-0.105,-0.065,-0.025,0.020,0.065,0.108,0.145)):
     z=3.035 - 0.018*(1-abs(x)/0.15)
     curve("Wispy_Fringe",[(x*0.82,-0.145,3.105),(x,-0.188,z+0.015),(x*0.96,-0.183,z-0.060-(0.012 if i%2 else 0))],0.018 if i%2 else 0.021,hair)
+# Fine hair strands: layered curves catch highlights and break up the smooth hair cap.
+for side in (-1,1):
+    for k in range(7):
+        x=side*(0.035+0.018*k)
+        curve("Fine_Hair_Strands",[(x,0.105,3.15),(x*1.25,0.145,3.02),(x*1.20,0.17,2.86),(x*0.95,0.16,2.68)],0.0035 if k%2 else 0.0045,hair_hi)
 # Silver long barrette.
 capsule("Silver_Hair_Pin",(-0.105,-0.174,3.105),(0.105,-0.174,3.105),0.009,silver)
 
@@ -141,6 +167,6 @@ for o in scene.objects:
     if o.type=='MESH' or o.type=='CURVE': o.select_set(True)
 bpy.context.view_layer.objects.active=head
 os.makedirs("output",exist_ok=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v5.blend"))
-bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v5.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
-print("BUILD_COMPLETE: v5 blend and fbx")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v6.blend"))
+bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v6.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
+print("BUILD_COMPLETE: v6 blend and fbx with procedural skin and hair detail")
