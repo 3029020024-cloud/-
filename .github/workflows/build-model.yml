@@ -25,14 +25,14 @@ jobs:
         run: |
           mkdir -p output
           blender --background --python scripts/create_character.py
-          test -s output/east_asian_character_blockout.blend
-          test -s output/east_asian_character_blockout.fbx
+          test -s output/east_asian_character_v3.blend
+          test -s output/east_asian_character_v3.fbx
 
       - name: Render front, side and back previews
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          xvfb-run -a blender --background output/east_asian_character_blockout.blend --python-expr '
+          xvfb-run -a blender --background output/east_asian_character_v3.blend --python-expr '
           import bpy
           from mathutils import Vector
           scene = bpy.context.scene
@@ -54,7 +54,7 @@ jobs:
               scene.camera.rotation_euler = (target - position).to_track_quat("-Z", "Y").to_euler()
               scene.render.filepath = f"output/preview_{name}.png"
               bpy.ops.render.render(write_still=True)
-          bpy.ops.wm.save_as_mainfile(filepath="output/east_asian_character_blockout.blend")
+          bpy.ops.wm.save_as_mainfile(filepath="output/east_asian_character_v3.blend")
           '
           test -s output/preview_front.png
           test -s output/preview_side.png
@@ -65,7 +65,7 @@ jobs:
       - name: Upload model and preview files
         uses: actions/upload-artifact@v4
         with:
-          name: east-asian-character-v2
+          name: east-asian-character-v3
           path: output/
           if-no-files-found: error
           retention-days: 14
