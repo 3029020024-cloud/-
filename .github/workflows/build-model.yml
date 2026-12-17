@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v8
 
       - name: Install Blender and headless render dependencies
         run: |
@@ -25,14 +25,14 @@ jobs:
         run: |
           mkdir -p output
           blender --background --python scripts/create_character.py
-          test -s output/east_asian_character_v7.blend
-          test -s output/east_asian_character_v7.fbx
+          test -s output/east_asian_character_v8.blend
+          test -s output/east_asian_character_v8.fbx
 
       - name: Render front, side and back previews
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          xvfb-run -a blender --background output/east_asian_character_v7.blend --python-expr '
+          xvfb-run -a blender --background output/east_asian_character_v8.blend --python-expr '
           import bpy
           from mathutils import Vector
           scene = bpy.context.scene
@@ -54,7 +54,7 @@ jobs:
               scene.camera.rotation_euler = (target - position).to_track_quat("-Z", "Y").to_euler()
               scene.render.filepath = f"output/preview_{name}.png"
               bpy.ops.render.render(write_still=True)
-          bpy.ops.wm.save_as_mainfile(filepath="output/east_asian_character_v7.blend")
+          bpy.ops.wm.save_as_mainfile(filepath="output/east_asian_character_v8.blend")
           '
           test -s output/preview_front.png
           test -s output/preview_side.png
@@ -63,9 +63,9 @@ jobs:
           ls -lh output/
 
       - name: Upload model and preview files
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
-          name: east-asian-character-v7
+          name: east-asian-character-v8
           path: output/
           if-no-files-found: error
           retention-days: 14
