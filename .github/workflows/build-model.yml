@@ -16,10 +16,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Blender and NumPy
+      - name: Install Blender and headless render dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy xvfb libegl1 libgl1-mesa-dri
 
       - name: Generate Blender and FBX files
         run: |
@@ -29,8 +29,10 @@ jobs:
           test -s output/east_asian_character_blockout.fbx
 
       - name: Render front, side and back previews
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          blender --background output/east_asian_character_blockout.blend --python-expr '
+          xvfb-run -a blender --background output/east_asian_character_blockout.blend --python-expr '
           import bpy
           from mathutils import Vector
           scene = bpy.context.scene
