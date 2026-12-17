@@ -1,0 +1,35 @@
+name: Build Blender Character
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/**"
+      - ".github/workflows/build-model.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Generate Blender and FBX files
+        run: |
+          mkdir -p output
+          blender --background --python scripts/create_character.py
+
+      - name: Upload model files
+        uses: actions/upload-artifact@v4
+        with:
+          name: east-asian-character-blockout
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
