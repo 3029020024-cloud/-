@@ -1,7 +1,7 @@
 import bpy, math, os
 from mathutils import Vector
 
-# Character v7: refined stylized-realistic East Asian female head blockout.
+# Character v8: refined stylized-realistic East Asian female head blockout.
 # This is a procedural sculpt/detail pass, not a production-ready film asset.
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
@@ -28,7 +28,7 @@ lip=mat("Lips_Rose_Nude",(0.48,0.19,0.18),0.34)
 nostril=mat("Nostril_Shadow",(0.25,0.11,0.09),0.65)
 blush=mat("Soft_Peach_Blush",(0.78,0.32,0.27),0.7)
 
-# V7 procedural skin microtexture: subtle pores and roughness variation.
+# V8 procedural skin microtexture: subtle pores and roughness variation.
 skin_bs=skin.node_tree.nodes.get("Principled BSDF")
 skin_nodes=skin.node_tree.nodes
 skin_links=skin.node_tree.links
@@ -88,8 +88,8 @@ for s in (-1,1):
     capsule("Forearm",(s*0.43,0,1.88),(s*0.39,-0.015,1.55),0.060,skin)
     uv("Hand",(s*0.39,-0.015,1.48),(0.065,0.045,0.10),skin)
 
-# V7 rounded head foundation: retain a closed, smooth UV surface and shape its silhouette.
-head=uv("Head_Sculpt_V7",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
+# V8 rounded head foundation: retain a closed, smooth UV surface and shape its silhouette.
+head=uv("Head_Sculpt_V8",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
 for v in head.data.vertices:
     zn=v.co.z/0.292
     # Fuller cheek zone, gently tapered lower jaw and rounded chin.
@@ -148,12 +148,12 @@ for side in (-1,1):
 # Silver long barrette.
 capsule("Silver_Hair_Pin",(-0.105,-0.174,3.105),(0.105,-0.174,3.105),0.009,silver)
 
-# V7 basic character armature. Current mesh pieces are rigidly bone-parented;
+# V8 basic character armature. Current mesh pieces are rigidly bone-parented;
 # this provides pose control but is not yet smooth deformation/production skinning.
 bpy.ops.object.armature_add(enter_editmode=True, location=(0,0,0))
 arm=bpy.context.object
-arm.name="Character_Rig_V7"
-arm.data.name="Character_Skeleton_V7"
+arm.name="Character_Rig_V8"
+arm.data.name="Character_Skeleton_V8"
 eb=arm.data.edit_bones
 root=eb[0]; root.name="root"; root.head=(0,0,0); root.tail=(0,0,0.35)
 def bone(name, head_pos, tail_pos, parent="root"):
@@ -165,6 +165,10 @@ bone("spine",(0,0,1.72),(0,0,2.08),"pelvis")
 bone("chest",(0,0,2.08),(0,0,2.36),"spine")
 bone("neck",(0,0,2.36),(0,0,2.62),"chest")
 bone("head",(0,0,2.62),(0,0,3.12),"neck")
+# Facial controls: separate eye pivots and a jaw pivot for basic expression blocking.
+bone("eye.L",(-0.078,-0.17,2.916),(-0.078,-0.17,2.99),"head")
+bone("eye.R",(0.078,-0.17,2.916),(0.078,-0.17,2.99),"head")
+bone("jaw",(0,-0.12,2.80),(0,-0.12,2.94),"head")
 for side,label in [(-1,"L"),(1,"R")]:
     bone("upper_arm."+label,(side*0.27,0,2.30),(side*0.43,0,1.90),"chest")
     bone("forearm."+label,(side*0.43,0,1.90),(side*0.39,0,1.56),"upper_arm."+label)
@@ -180,6 +184,10 @@ for obj in list(bpy.context.scene.objects):
         continue
     n=obj.name.lower()
     bone_name="head"
+    if any(k in n for k in ("eye_","iris","pupil")):
+        bone_name="eye.L" if obj.location.x < 0 else "eye.R"
+    elif any(k in n for k in ("lip","mouth_line")):
+        bone_name="jaw"
     if any(k in n for k in ("leg","shoe")):
         bone_name="thigh.L" if obj.location.x < 0 else "thigh.R"
     elif "upperarm" in n:
@@ -202,7 +210,7 @@ for obj in list(bpy.context.scene.objects):
 
 # A simple reusable idle breathing action on the chest bone.
 arm.animation_data_create()
-action=bpy.data.actions.new("V7_Idle_Breathing")
+action=bpy.data.actions.new("V8_Idle_Breathing")
 arm.animation_data.action=action
 pb=arm.pose.bones["chest"]
 pb.rotation_mode='XYZ'
@@ -211,6 +219,26 @@ pb.rotation_euler.x=math.radians(1.2)
 pb.keyframe_insert(data_path="rotation_euler",frame=24,group="chest")
 pb.rotation_euler.x=0
 pb.keyframe_insert(data_path="rotation_euler",frame=48,group="chest")
+# V8 facial test action: eyelid-area blink controls and jaw opening block.
+face_action=bpy.data.actions.new("V8_Facial_Blink_and_Jaw_Test")
+arm.animation_data.action=face_action
+for side in ("L","R"):
+    eye=arm.pose.bones["eye."+side]
+    eye.rotation_mode='XYZ'
+    eye.scale=(1,1,1)
+    eye.keyframe_insert(data_path="scale",frame=1,group="eye."+side)
+    eye.scale=(1,1,0.08)
+    eye.keyframe_insert(data_path="scale",frame=7,group="eye."+side)
+    eye.scale=(1,1,1)
+    eye.keyframe_insert(data_path="scale",frame=11,group="eye."+side)
+jaw=arm.pose.bones["jaw"]
+jaw.rotation_mode='XYZ'
+jaw.rotation_euler=(0,0,0)
+jaw.keyframe_insert(data_path="rotation_euler",frame=1,group="jaw")
+jaw.rotation_euler.x=math.radians(9)
+jaw.keyframe_insert(data_path="rotation_euler",frame=18,group="jaw")
+jaw.rotation_euler.x=0
+jaw.keyframe_insert(data_path="rotation_euler",frame=30,group="jaw")
 scene=bpy.context.scene
 scene.frame_start=1; scene.frame_end=48
 scene.render.fps=24
@@ -234,6 +262,6 @@ for o in scene.objects:
     if o.type in {'MESH','CURVE','ARMATURE'}: o.select_set(True)
 bpy.context.view_layer.objects.active=arm
 os.makedirs("output",exist_ok=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v7.blend"))
-bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v7.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
-print("BUILD_COMPLETE: v7 blend and fbx with procedural skin and hair detail")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v8.blend"))
+bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v8.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
+print("BUILD_COMPLETE: v8 blend and fbx with procedural skin and hair detail")
