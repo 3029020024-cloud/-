@@ -1,7 +1,7 @@
 import bpy, math, os
 from mathutils import Vector
 
-# Character v3: refined stylized-realistic East Asian female head blockout.
+# Character v4: refined stylized-realistic East Asian female head blockout.
 # This is a procedural sculpt/detail pass, not a production-ready film asset.
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
@@ -67,19 +67,37 @@ for s in (-1,1):
     capsule("Forearm",(s*0.43,0,1.88),(s*0.39,-0.015,1.55),0.060,skin)
     uv("Hand",(s*0.39,-0.015,1.48),(0.065,0.045,0.10),skin)
 
-# Face: reshape a dense sphere into a softer square-round silhouette with fuller cheeks and a tapered jaw.
-head=uv("Head_Sculpt",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
-for v in head.data.vertices:
-    z=v.co.z
-    # Slightly wider upper face and cheeks; gently taper lower jaw, retain rounded chin.
-    zn=z/0.292
-    factor=1.0
-    if zn < -0.12: factor=0.88 + 0.12*((zn+1.0)/0.88)
-    if -0.05 < zn < 0.42: factor += 0.035
-    v.co.x *= factor
-    # Bring lower front plane subtly forward to soften the chin.
-    if v.co.y < 0 and zn < -0.35: v.co.y *= 1.04
+# V4 continuous head surface: a dense quad-like parametric face shell with a soft
+# square-round silhouette, fuller mid-cheeks, tapered jaw and rounded chin.
+verts=[]; faces=[]
+rings=48; segments=96
+for j in range(rings+1):
+    phi=math.pi*j/rings
+    zn=math.cos(phi)
+    z=2.89 + 0.292*zn
+    width=0.218 * (0.90 + 0.10*max(0.0,(zn+0.95)/1.15))
+    if -0.42 < zn < 0.38: width *= 1.055
+    if zn < -0.38: width *= 0.88 + 0.12*(zn+1.0)/0.62
+    depth=0.174 * (1.0 - 0.10*max(0.0,-zn))
+    for i in range(segments):
+        theta=2*math.pi*i/segments
+        x=width*math.sin(theta)
+        y=-0.005 + depth*math.cos(theta)
+        # Flatten the front slightly while keeping the cheek and chin volume.
+        if y < -0.005:
+            y=-0.005-(abs(y+0.005)*0.92)
+        verts.append((x,y,z))
+for j in range(rings):
+    for i in range(segments):
+        a=j*segments+i; b=j*segments+(i+1)%segments
+        c=(j+1)*segments+(i+1)%segments; d=(j+1)*segments+i
+        faces.append((a,b,c,d))
+mesh=bpy.data.meshes.new("V4_Continuous_Facial_Surface")
+mesh.from_pydata(verts,[],faces); mesh.update()
+head=bpy.data.objects.new("Head_V4_Continuous_Mesh",mesh)
+bpy.context.collection.objects.link(head); head.data.materials.append(skin)
 for p in head.data.polygons: p.use_smooth=True
+sub=head.modifiers.new("Facial_Surface_Smoothing","SUBSURF"); sub.levels=1; sub.render_levels=2
 
 # Ears and cheek warmth.
 for s in (-1,1):
@@ -142,6 +160,6 @@ for o in scene.objects:
     if o.type=='MESH' or o.type=='CURVE': o.select_set(True)
 bpy.context.view_layer.objects.active=head
 os.makedirs("output",exist_ok=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v3.blend"))
-bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v3.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
-print("BUILD_COMPLETE: v3 blend and fbx")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v4.blend"))
+bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v4.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
+print("BUILD_COMPLETE: v4 blend and fbx")
