@@ -69,3 +69,5 @@ jobs:
           path: output/
           if-no-files-found: error
           retention-days: 14
+
+# V4 workflow sync fix: ensure the latest workflow revision is used.
