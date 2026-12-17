@@ -1,89 +1,147 @@
 import bpy, math, os
 from mathutils import Vector
 
-# Build revision: previews use the Blender 4.0-compatible BLENDER_EEVEE engine.
-# Procedural starter mannequin. This is a proportion/blockout asset, not a finished film-quality character.
+# Character v3: refined stylized-realistic East Asian female head blockout.
+# This is a procedural sculpt/detail pass, not a production-ready film asset.
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
 
-def mat(name, color, rough=0.55, subsurface=0.0):
+def mat(name, color, rough=0.5, subsurface=0.0, metallic=0.0):
     m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
     bs=m.node_tree.nodes.get("Principled BSDF")
     bs.inputs["Base Color"].default_value=(*color,1)
     bs.inputs["Roughness"].default_value=rough
     if "Subsurface Weight" in bs.inputs: bs.inputs["Subsurface Weight"].default_value=subsurface
+    if "Metallic" in bs.inputs: bs.inputs["Metallic"].default_value=metallic
     return m
 
-skin=mat("Skin_Warm_Ivory",(0.72,0.43,0.32),0.48,0.06)
-hair=mat("Hair_Dark_Brown",(0.045,0.022,0.018),0.32)
+skin=mat("Skin_Warm_Ivory",(0.72,0.46,0.37),0.42,0.10)
+skin_light=mat("Skin_Eyelid_Warm",(0.78,0.51,0.42),0.48,0.07)
+hair=mat("Hair_Dark_Espresso",(0.025,0.012,0.010),0.28)
+hair_hi=mat("Hair_Soft_Brown_Highlights",(0.075,0.032,0.022),0.32)
 cloth=mat("Clothing_Soft_Black",(0.025,0.03,0.04),0.72)
-white=mat("Eye_White",(0.88,0.84,0.78),0.28)
-iris=mat("Iris_Dark_Brown",(0.08,0.035,0.018),0.25)
-silver=mat("Hair_Ornament_Silver",(0.55,0.58,0.62),0.25)
-lip=mat("Lips_Nude_Rose",(0.48,0.16,0.15),0.4)
+white=mat("Eye_White_Warm",(0.92,0.87,0.81),0.25)
+iris=mat("Iris_Dark_Brown",(0.10,0.045,0.022),0.22)
+pupil=mat("Pupil_Black",(0.006,0.004,0.003),0.16)
+silver=mat("Hair_Ornament_Silver",(0.62,0.66,0.72),0.22,0,0.78)
+lip=mat("Lips_Rose_Nude",(0.48,0.19,0.18),0.34)
+nostril=mat("Nostril_Shadow",(0.25,0.11,0.09),0.65)
+blush=mat("Soft_Peach_Blush",(0.78,0.32,0.27),0.7)
 
-def uv(name, loc, scale, material, seg=32, rings=20):
+def uv(name, loc, scale, material, seg=40, rings=28):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, location=loc)
-    o=bpy.context.object; o.name=name; o.scale=scale; bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    o=bpy.context.object; o.name=name; o.scale=scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     o.data.materials.append(material)
     for p in o.data.polygons: p.use_smooth=True
     return o
 
 def capsule(name,a,b,r,material):
     a,b=Vector(a),Vector(b); d=b-a
-    mid=(a+b)/2
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r, depth=d.length, location=mid)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=r, depth=d.length, location=(a+b)/2)
     o=bpy.context.object; o.name=name; o.rotation_mode='QUATERNION'; o.rotation_quaternion=d.to_track_quat('Z','Y')
     o.data.materials.append(material)
-    bevel=o.modifiers.new("Soft_edges","BEVEL"); bevel.width=r*0.35; bevel.segments=3
+    bevel=o.modifiers.new("Soft_edges","BEVEL"); bevel.width=r*0.42; bevel.segments=4
     o.modifiers.new("Weighted_normals","WEIGHTED_NORMAL")
     return o
 
+def curve(name, points, bevel, material):
+    c=bpy.data.curves.new(name,"CURVE"); c.dimensions='3D'; c.resolution_u=16
+    c.bevel_depth=bevel; c.bevel_resolution=4
+    s=c.splines.new('BEZIER'); s.bezier_points.add(len(points)-1)
+    for p,co in zip(s.bezier_points,points):
+        p.co=co; p.handle_left_type='AUTO'; p.handle_right_type='AUTO'
+    o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); o.data.materials.append(material)
+    return o
+
+# Body proportions retained as a base for the next rigging stage.
 for x in (-0.105,0.105):
     capsule("Leg",(x,0,0.48),(x,0,1.48),0.085,cloth)
     uv("Shoe",(x,-0.045,0.10),(0.105,0.19,0.07),cloth)
 uv("Pelvis",(0,0,1.58),(0.24,0.14,0.20),cloth)
 uv("Torso",(0,0,2.02),(0.29,0.16,0.42),cloth)
 uv("Shoulders",(0,0,2.31),(0.34,0.15,0.13),cloth)
-capsule("Neck",(0,0,2.34),(0,0,2.58),0.075,skin)
+capsule("Neck",(0,0,2.34),(0,0,2.60),0.075,skin)
 for s in (-1,1):
     capsule("UpperArm",(s*0.30,0,2.28),(s*0.43,0,1.88),0.075,skin)
     capsule("Forearm",(s*0.43,0,1.88),(s*0.39,-0.015,1.55),0.060,skin)
     uv("Hand",(s*0.39,-0.015,1.48),(0.065,0.045,0.10),skin)
-uv("Head",(0,-0.005,2.88),(0.205,0.18,0.285),skin,48,32)
-for s in (-1,1): uv("Ear",(s*0.205,-0.005,2.87),(0.045,0.055,0.075),skin)
-uv("Hair_Cap",(0,0.015,3.035),(0.213,0.185,0.16),hair,48,24)
-uv("Back_Hair",(0,0.105,2.83),(0.205,0.11,0.29),hair)
-uv("Half_Ponytail",(0,0.20,3.08),(0.105,0.12,0.24),hair)
-for x in (-0.12,-0.06,0,0.06,0.12):
-    uv("Soft_Fringe",(x,-0.155,3.005),(0.038,0.045,0.095),hair,20,12)
+
+# Face: reshape a dense sphere into a softer square-round silhouette with fuller cheeks and a tapered jaw.
+head=uv("Head_Sculpt",(0,-0.005,2.89),(0.218,0.185,0.292),skin,96,64)
+for v in head.data.vertices:
+    z=v.co.z
+    # Slightly wider upper face and cheeks; gently taper lower jaw, retain rounded chin.
+    zn=z/0.292
+    factor=1.0
+    if zn < -0.12: factor=0.88 + 0.12*((zn+1.0)/0.88)
+    if -0.05 < zn < 0.42: factor += 0.035
+    v.co.x *= factor
+    # Bring lower front plane subtly forward to soften the chin.
+    if v.co.y < 0 and zn < -0.35: v.co.y *= 1.04
+for p in head.data.polygons: p.use_smooth=True
+
+# Ears and cheek warmth.
 for s in (-1,1):
-    uv("Eye_White",(s*0.078,-0.169,2.91),(0.052,0.025,0.031),white)
-    uv("Iris",(s*0.078,-0.191,2.91),(0.021,0.012,0.023),iris,24,16)
-    uv("Pupil",(s*0.078,-0.201,2.91),(0.010,0.006,0.014),mat("Pupil_Black",(0.008,0.005,0.004),0.2),16,12)
-    capsule("Brow",(s*0.035,-0.177,2.97),(s*0.125,-0.166,2.975),0.009,hair)
-uv("Nose",(0,-0.192,2.855),(0.035,0.04,0.055),skin)
-uv("Upper_Lip",(0,-0.177,2.805),(0.060,0.018,0.014),lip)
-uv("Lower_Lip",(0,-0.178,2.789),(0.052,0.018,0.014),lip)
-capsule("Silver_Hair_Pin",(-0.10,-0.178,3.08),(0.10,-0.178,3.08),0.009,silver)
+    uv("Ear",(s*0.211,-0.006,2.87),(0.043,0.052,0.072),skin)
+    uv("Cheek_Blush",(s*0.125,-0.151,2.835),(0.052,0.008,0.026),blush,32,20)
+
+# Eye sockets, almond-shaped eyeballs, irises and sculpted eyelid arcs.
+for s in (-1,1):
+    x=s*0.078
+    uv("Eye_Sclera",(x,-0.169,2.916),(0.054,0.027,0.032),white,48,32)
+    uv("Iris",(x-s*0.002,-0.193,2.914),(0.022,0.012,0.024),iris,40,28)
+    uv("Pupil",(x-s*0.002,-0.203,2.914),(0.010,0.006,0.014),pupil,32,20)
+    uv("Eye_Catchlight",(x-0.007,-0.209,2.925),(0.005,0.003,0.006),white,20,12)
+    curve("Upper_Eyelid",[(x-0.054,-0.183,2.914),(x-0.027,-0.194,2.936),(x,-0.197,2.941),(x+0.030,-0.191,2.934),(x+0.052,-0.181,2.912)],0.006,skin_light)
+    curve("Lower_Eyelid",[(x-0.050,-0.181,2.908),(x-0.020,-0.190,2.891),(x+0.018,-0.190,2.890),(x+0.050,-0.180,2.906)],0.004,skin_light)
+    curve("Natural_Straight_Brow",[(x-0.050,-0.177,2.972),(x-0.020,-0.185,2.980),(x+0.020,-0.183,2.978),(x+0.052,-0.173,2.965)],0.009,hair)
+
+# Nose bridge, rounded tip, alae and subtle nostril shadows.
+uv("Nose_Bridge",(0,-0.177,2.868),(0.026,0.036,0.072),skin,48,32)
+uv("Nose_Tip",(0,-0.207,2.837),(0.039,0.035,0.030),skin,48,32)
+for s in (-1,1):
+    uv("Nose_Ala",(s*0.027,-0.195,2.835),(0.020,0.023,0.016),skin,32,20)
+    uv("Nostril_Shadow",(s*0.018,-0.216,2.824),(0.008,0.004,0.004),nostril,20,12)
+
+# Natural lips: cupid bow and fuller lower lip.
+uv("Upper_Lip",(0,-0.184,2.790),(0.057,0.014,0.012),lip,48,24)
+uv("Lower_Lip",(0,-0.185,2.775),(0.052,0.015,0.014),lip,48,24)
+curve("Mouth_Line",[(-0.052,-0.198,2.787),(-0.025,-0.201,2.789),(0,-0.202,2.785),(0.025,-0.201,2.789),(0.052,-0.198,2.787)],0.0025,nostril)
+
+# Hair cap, back volume, half-up ponytail, layered side locks and wispy fringe.
+uv("Hair_Cap",(0,0.014,3.045),(0.222,0.190,0.165),hair,64,40)
+uv("Back_Hair",(0,0.105,2.83),(0.218,0.115,0.305),hair,48,32)
+uv("Half_Ponytail",(0,0.205,3.105),(0.112,0.125,0.245),hair,48,32)
+for s in (-1,1):
+    uv("Temple_Lock",(s*0.184,-0.075,2.88),(0.040,0.070,0.205),hair,32,24)
+    curve("Hair_Lock_Strand",[(s*0.17,-0.145,3.00),(s*0.19,-0.145,2.91),(s*0.18,-0.13,2.80)],0.012,hair_hi)
+# Separate curved fringe clumps, varied lengths for soft baby-hair bangs.
+for i,x in enumerate((-0.145,-0.105,-0.065,-0.025,0.020,0.065,0.108,0.145)):
+    z=3.035 - 0.018*(1-abs(x)/0.15)
+    curve("Wispy_Fringe",[(x*0.82,-0.145,3.105),(x,-0.188,z+0.015),(x*0.96,-0.183,z-0.060-(0.012 if i%2 else 0))],0.018 if i%2 else 0.021,hair)
+# Silver long barrette.
+capsule("Silver_Hair_Pin",(-0.105,-0.174,3.105),(0.105,-0.174,3.105),0.009,silver)
+
+# Camera and soft studio lighting.
 bpy.ops.object.camera_add(location=(4.4,-7.8,3.15))
 cam=bpy.context.object; cam.name="Camera"; cam.data.lens=55
 cam.rotation_euler=(Vector((0,0,1.62))-cam.location).to_track_quat('-Z','Y').to_euler()
 bpy.context.scene.camera=cam
-for loc,power,size in [((-3,-4,5),900,4),((3,1,4),650,3),((0,3,2.5),500,2)]:
+for loc,power,size in [((-3,-4,5),950,4),((3,1,4),700,3),((0,3,2.5),550,2)]:
     bpy.ops.object.light_add(type='AREA', location=loc)
     l=bpy.context.object; l.data.energy=power; l.data.shape='DISK'; l.data.size=size
     l.rotation_euler=(Vector((0,0,1.8))-l.location).to_track_quat('-Z','Y').to_euler()
 scene=bpy.context.scene
-scene.render.engine='BLENDER_EEVEE_NEXT' if hasattr(bpy.types, "EEVEE_NEXT") else 'BLENDER_EEVEE'
+scene.render.engine='BLENDER_EEVEE'
 scene.render.resolution_x=1080; scene.render.resolution_y=1350; scene.render.resolution_percentage=100
 scene.render.image_settings.file_format='PNG'
 scene.world.color=(0.12,0.12,0.12)
 bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects:
-    if o.type=='MESH': o.select_set(True)
-bpy.context.view_layer.objects.active=next(o for o in scene.objects if o.type=='MESH')
+    if o.type=='MESH' or o.type=='CURVE': o.select_set(True)
+bpy.context.view_layer.objects.active=head
 os.makedirs("output",exist_ok=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_blockout.blend"))
-bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_blockout.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
-print("BUILD_COMPLETE: output/east_asian_character_blockout.blend and .fbx")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("output/east_asian_character_v3.blend"))
+bpy.ops.export_scene.fbx(filepath=os.path.abspath("output/east_asian_character_v3.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False)
+print("BUILD_COMPLETE: v3 blend and fbx")
