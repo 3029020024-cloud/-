@@ -1,0 +1,39 @@
+name: Render Future City Video
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "future_city/**"
+      - ".github/workflows/render-future-city.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg xvfb libegl1 libgl1-mesa-dri
+      - name: Render 15-second vertical city animation
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p output
+          xvfb-run -a blender --background --python future_city/create_future_city.py
+          test -s output/future_city_15s.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 output/future_city_15s.mp4
+      - name: Upload MP4 and Blender project
+        uses: actions/upload-artifact@v4
+        with:
+          name: future-city-15s-video
+          path: |
+            output/future_city_15s.mp4
+            output/future_city.blend
+          if-no-files-found: error
+          retention-days: 14
