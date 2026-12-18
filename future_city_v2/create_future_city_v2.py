@@ -9,9 +9,10 @@ scene.render.engine="BLENDER_EEVEE"
 scene.eevee.use_gtao=True
 scene.eevee.gtao_distance=3
 scene.eevee.gtao_factor=1.35
-scene.render.resolution_x=1080; scene.render.resolution_y=1920
+scene.render.resolution_x=720; scene.render.resolution_y=1280
 scene.render.resolution_percentage=100
-scene.render.fps=24; scene.frame_start=1; scene.frame_end=360
+scene.eevee.taa_render_samples=12
+scene.render.fps=24; scene.frame_start=1; scene.frame_end=180
 scene.view_settings.view_transform="AgX"
 scene.world.use_nodes=True
 bg=scene.world.node_tree.nodes.get("Background")
@@ -85,8 +86,8 @@ def facade_windows(name,x,y,w,d,h,levels,ma):
     return ob
 
 # Irregular urban fabric with varied silhouettes, setbacks and roof machinery.
-for ix in range(-5,6):
-  for iy in range(-5,6):
+for ix in range(-4,5):
+  for iy in range(-4,5):
     if abs(ix)+abs(iy)<2: continue
     x=ix*1.48+random.uniform(-.22,.22); y=iy*1.48+random.uniform(-.22,.22)
     h=random.uniform(3.0,10.5)*(1 if abs(ix)+abs(iy)<8 else .7)
@@ -135,12 +136,7 @@ area("Warm city rim light",(-11,5,12),2900,(1,.42,.19),10,(0,0,4))
 area("High soft fill",(0,4,20),2500,(.35,.58,1),14,(0,0,1))
 area("Front glass reflection",(9,-3,8),1300,(.18,.62,1),8,(0,0,4))
 # Low-density world volume for depth.
-vol=bpy.data.materials.new("Atmospheric haze"); vol.use_nodes=True
-nodes=vol.node_tree.nodes; nodes.clear()
-out=nodes.new("ShaderNodeOutputMaterial"); v=nodes.new("ShaderNodeVolumePrincipled")
-v.inputs["Color"].default_value=(.12,.22,.38,1); v.inputs["Density"].default_value=.012
-vol.node_tree.links.new(v.outputs["Volume"],out.inputs["Volume"])
-cube("Atmosphere volume",(0,0,8),(32,32,22),vol)
+
 
 # Camera: begin on luminous construction plan, then crane and dolly into skyline reveal.
 bpy.ops.object.camera_add(location=(10,-13,8)); cam=bpy.context.object; scene.camera=cam
@@ -151,8 +147,8 @@ def camkey(f,loc,target,lens):
     cam.keyframe_insert(data_path="rotation_euler",frame=f); cam.data.keyframe_insert(data_path="lens",frame=f)
 camkey(1,(8,-10,5.5),(0,0,1),54)
 camkey(110,(10,-13,9),(0,0,3),48)
-camkey(240,(15,-19,13),(0,0,4),42)
-camkey(360,(21,-25,17),(0,0,4),38)
+camkey(120,(15,-19,13),(0,0,4),42)
+camkey(180,(21,-25,17),(0,0,4),38)
 scene.render.image_settings.file_format="FFMPEG"
 scene.render.ffmpeg.format="MPEG4"; scene.render.ffmpeg.codec="H264"
 scene.render.ffmpeg.constant_rate_factor="HIGH"; scene.render.ffmpeg.ffmpeg_preset="GOOD"
