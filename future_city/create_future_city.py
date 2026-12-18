@@ -5,7 +5,7 @@ from mathutils import Vector
 random.seed(41)
 bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
-scene.render.engine="BLENDER_EEVEE_NEXT"
+scene.render.engine="BLENDER_EEVEE"
 scene.render.resolution_x=720; scene.render.resolution_y=1280; scene.render.resolution_percentage=100
 scene.render.fps=24; scene.frame_start=1; scene.frame_end=360
 scene.world.color=(0.018,0.026,0.05)
