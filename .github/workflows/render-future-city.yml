@@ -1,9 +1,9 @@
-name: Render Future City V3
+name: Render Future City V4
 on:
   workflow_dispatch:
   push:
     paths:
-      - "future_city_v3/**"
+      - "future_city_v4/**"
       - ".github/workflows/render-future-city.yml"
 
 permissions:
@@ -20,20 +20,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y blender ffmpeg xvfb libegl1 libgl1-mesa-dri
-      - name: Render cinematic V3
+      - name: Render cinematic V4
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           mkdir -p output
-          xvfb-run -a blender --background --python future_city_v3/create_future_city_v3.py
-          test -s output/future_city_v3.mp4
-          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 output/future_city_v3.mp4
-      - name: Upload V3 MP4 and Blender project
+          xvfb-run -a blender --background --python future_city_v4/create_future_city_v4.py
+          test -s output/future_city_v4.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 output/future_city_v4.mp4
+      - name: Upload V4 MP4 and Blender project
         uses: actions/upload-artifact@v4
         with:
-          name: future-city-v3-realistic
+          name: future-city-v4-metropolis
           path: |
-            output/future_city_v3.mp4
-            output/future_city_v3.blend
+            output/future_city_v4.mp4
+            output/future_city_v4.blend
           if-no-files-found: error
           retention-days: 14
